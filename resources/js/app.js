@@ -279,13 +279,14 @@ function initChartHistory() {
     const showForPoint = (point) => {
       clearTimeout(hideTimeout);
 
-      const wrapperRect = wrapper.getBoundingClientRect();
+      const container = tooltip.offsetParent || tooltip.parentElement || wrapper;
+      const containerRect = container.getBoundingClientRect();
       const pointRect = point.getBoundingClientRect();
-      const centerX = pointRect.left + pointRect.width / 2 - wrapperRect.left;
-      const topY = pointRect.top - wrapperRect.top;
+      const centerX = pointRect.left + pointRect.width / 2 - containerRect.left;
+      const topY = pointRect.top - containerRect.top;
 
       // Clamp X so tooltip never clips past container edges
-      const clampedX = Math.max(56, Math.min(wrapperRect.width - 56, centerX));
+      const clampedX = Math.max(56, Math.min(containerRect.width - 56, centerX));
 
       tooltip.setAttribute('data-instant', isTooltipActive ? 'true' : 'false');
       tooltip.style.left = `${clampedX}px`;

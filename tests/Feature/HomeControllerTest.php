@@ -2,6 +2,7 @@
 
 use App\Models\Chart;
 use App\Models\User;
+use App\Services\Spotify;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -28,7 +29,7 @@ describe('Home Controller', function () {
 
     test('chart page displays user chart for specific period', function () {
         $user = User::factory()->create([
-            'spotify_id' => 'test_user_123'
+            'spotify_id' => 'test_user_123',
         ]);
 
         Chart::factory()->create([
@@ -57,7 +58,7 @@ describe('Home Controller', function () {
 
     test('chart page redirects to latest period when period is too high', function () {
         $user = User::factory()->create([
-            'spotify_id' => 'test_user_123'
+            'spotify_id' => 'test_user_123',
         ]);
 
         Chart::factory()->create([
@@ -74,7 +75,7 @@ describe('Home Controller', function () {
 
     test('chart page shows latest period when no period specified', function () {
         $user = User::factory()->create([
-            'spotify_id' => 'test_user_123'
+            'spotify_id' => 'test_user_123',
         ]);
 
         Chart::factory()->create([
@@ -169,12 +170,12 @@ describe('Home Controller', function () {
         ]);
 
         // Mock the Spotify service
-        $this->mock(\App\Services\Spotify::class, function ($mock) {
+        $this->mock(Spotify::class, function ($mock) {
             $mock->shouldReceive('createPlaylist')
                 ->once()
                 ->andReturn((object) [
                     'id' => 'playlist123',
-                    'name' => 'Your Top Songs in 2023'
+                    'name' => 'Your Top Songs in 2023',
                 ]);
         });
 
@@ -183,7 +184,7 @@ describe('Home Controller', function () {
         $response->assertStatus(200);
         $response->assertJson([
             'id' => 'playlist123',
-            'name' => 'Your Top Songs in 2023'
+            'name' => 'Your Top Songs in 2023',
         ]);
     });
 
@@ -232,5 +233,52 @@ describe('Home Controller', function () {
         expect($chart->last()->score)->toBe(16);
         expect($chart->last()->peak)->toBe(5);
         expect($chart->last()->weeks_on_no_1)->toBe(0);
+    });
+
+    test('rewind page renders song chart history throughout the year', function () {
+        $user = User::factory()->create([
+            'spotify_id' => 'rewind_user',
+        ]);
+
+        Chart::factory()->create([
+            'user_id' => $user->id,
+            'period' => 10,
+            'track_spotify_id' => 'track1',
+            'track_name' => 'Year Favorite',
+            'position' => 5,
+            'created_at' => '2024-03-04 12:00:00',
+        ]);
+
+        Chart::factory()->create([
+            'user_id' => $user->id,
+            'period' => 11,
+            'track_spotify_id' => 'track1',
+            'track_name' => 'Year Favorite',
+            'position' => 1,
+            'created_at' => '2024-03-11 12:00:00',
+        ]);
+
+        // Another year's entry should not appear in 2024 rewind history
+        Chart::factory()->create([
+            'user_id' => $user->id,
+            'period' => 60,
+            'track_spotify_id' => 'track1',
+            'track_name' => 'Year Favorite',
+            'position' => 18,
+            'created_at' => '2025-02-17 12:00:00',
+        ]);
+
+        $response = $this->actingAs($user)->get('/rewind/2024');
+
+        $response->assertSuccessful();
+        $response->assertViewHas('user', $user);
+        $response->assertSee('data-history-toggle', false);
+        $response->assertSee('history-panel-0', false);
+        $response->assertSee('Position over time');
+        $response->assertSee('Runs breakdown');
+        $response->assertSee(route('chart', ['rewind_user', 10]), false);
+        $response->assertSee(route('chart', ['rewind_user', 11]), false);
+        $response->assertDontSee(route('chart', ['rewind_user', 60]), false);
+        $response->assertDontSee('This week');
     });
 });

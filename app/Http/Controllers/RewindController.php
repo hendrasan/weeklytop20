@@ -1,13 +1,10 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use App\Models\Chart;
-use App\Services\Spotify;
-
-
 use App\Services\ChartService;
+use App\Services\Spotify;
+use Illuminate\Support\Facades\Auth;
 
 class RewindController extends Controller
 {
@@ -22,9 +19,9 @@ class RewindController extends Controller
     {
         $user = Auth::user();
         $chart = $this->chartService->getUserChartWithAggregates($user, $year);
-        return view('rewind', compact('year', 'chart'));
-    }
 
+        return view('rewind', compact('year', 'chart', 'user'));
+    }
 
     public function createRewindPlaylist(Spotify $spotify, $year)
     {
@@ -32,9 +29,10 @@ class RewindController extends Controller
         $chart = $this->chartService->getUserChartWithAggregates($user, $year);
         $tracks = $chart->pluck('track_spotify_id')->toArray();
         $new_playlist = $spotify->createPlaylist($user, [
-            'title' => 'Your Top Songs in ' . $year,
-            'tracks' => $tracks
+            'title' => 'Your Top Songs in '.$year,
+            'tracks' => $tracks,
         ]);
+
         return response()->json($new_playlist);
     }
 }

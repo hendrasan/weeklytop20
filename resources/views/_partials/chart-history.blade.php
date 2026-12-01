@@ -2,6 +2,7 @@
   $runsList = is_array($runsRaw) ? $runsRaw : [];
   usort($runsList, fn ($a, $b) => ($a['period'] ?? 0) <=> ($b['period'] ?? 0));
 
+  $hasCurrentPeriod = isset($currentPeriod) && $currentPeriod !== null;
   $totalWeeks = count($runsList);
   $positions = array_filter(array_column($runsList, 'position'), fn ($p) => is_numeric($p) && $p > 0);
   $peakPos = !empty($positions) ? min($positions) : null;
@@ -78,7 +79,7 @@
               : $padLeft + ($slotCursor / $totalSlots) * $plotW;
           $y = $padTop + ((max(1, min(20, $pos)) - 1) / 19) * $plotH;
 
-          $isCurr = ($period === (int) $currentPeriod);
+          $isCurr = $hasCurrentPeriod && ($period === (int) $currentPeriod);
           $isPk = ($peakPos !== null && $pos === (int) $peakPos);
 
           if ($isCurr) {
@@ -130,7 +131,7 @@
       $last = $stint[count($stint) - 1];
       $hasCurrent = false;
       foreach ($stint as $e) {
-          if ((int) ($e['period'] ?? 0) === (int) $currentPeriod) {
+          if ($hasCurrentPeriod && (int) ($e['period'] ?? 0) === (int) $currentPeriod) {
               $hasCurrent = true;
               break;
           }
@@ -202,10 +203,12 @@
             Position over time
           </span>
           <div class="flex items-center gap-3 text-[11px] text-zinc-500">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="h-2 w-2 rounded-full bg-brand-500"></span>
-              This week
-            </span>
+            @if ($hasCurrentPeriod)
+              <span class="inline-flex items-center gap-1.5">
+                <span class="h-2 w-2 rounded-full bg-brand-500"></span>
+                This week
+              </span>
+            @endif
             <span class="inline-flex items-center gap-1.5">
               <span class="h-2 w-2 rounded-full ring-2 ring-rose-400 bg-white"></span>
               Peak
@@ -286,11 +289,12 @@
             {{-- Continuous polylines per stint --}}
             @foreach ($svgStints as $stint)
               @if (count($stint['points']) > 1)
+                @php $isHighlightedStint = !$hasCurrentPeriod || $stint['contains_current']; @endphp
                 <polyline
                   points="{{ $stint['polyline'] }}"
                   fill="none"
-                  stroke="{{ $stint['contains_current'] ? '#1db954' : '#71717a' }}"
-                  stroke-width="{{ $stint['contains_current'] ? '2.25' : '1.75' }}"
+                  stroke="{{ $isHighlightedStint ? '#1db954' : '#71717a' }}"
+                  stroke-width="{{ $isHighlightedStint ? '2.25' : '1.75' }}"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                 />
@@ -299,6 +303,7 @@
 
             {{-- Interactive data points --}}
             @foreach ($svgStints as $stint)
+              @php $isHighlightedStint = !$hasCurrentPeriod || $stint['contains_current']; @endphp
               @foreach ($stint['points'] as $pt)
                 <a
                   href="{{ route('chart', [$user->spotify_id, $pt['period']]) }}"
@@ -319,7 +324,7 @@
                     cy="{{ $pt['y'] }}"
                     r="{{ $pt['is_current'] ? '4.2' : ($totalWeeks > 35 ? '2.8' : '3.4') }}"
                     fill="{{ $pt['is_current'] ? '#1db954' : '#ffffff' }}"
-                    stroke="{{ $pt['is_current'] ? '#157c3b' : ($pt['is_peak'] ? '#f43f5e' : ($stint['contains_current'] ? '#1db954' : '#71717a')) }}"
+                    stroke="{{ $pt['is_current'] ? '#157c3b' : ($pt['is_peak'] ? '#f43f5e' : ($isHighlightedStint ? '#1db954' : '#71717a')) }}"
                     stroke-width="{{ $pt['is_peak'] && !$pt['is_current'] ? '2' : '1.75' }}"
                     class="ui-chart-point"
                     data-chart-point
@@ -377,7 +382,7 @@
                 $ePos = (int) ($entry['position'] ?? 0);
                 $ePeriod = (int) ($entry['period'] ?? 0);
                 $eDate = $formatDate($entry['chart_date'] ?? null, 'd M Y');
-                $eIsCurr = ($ePeriod === (int) $currentPeriod);
+                $eIsCurr = $hasCurrentPeriod && ($ePeriod === (int) $currentPeriod);
                 $eIsPeak = ($peakPos !== null && $ePos === (int) $peakPos);
               @endphp
               <a

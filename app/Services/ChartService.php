@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services;
 
 use App\Models\Chart;
@@ -16,7 +17,7 @@ class ChartService
                 'track_spotify_id',
                 DB::raw('MIN(position) as peak'),
                 DB::raw('CAST(SUM(CASE WHEN position = 1 THEN 1 ELSE 0 END) as UNSIGNED) as weeks_on_no_1'),
-                DB::raw('GROUP_CONCAT(position) as chart_runs'),
+                DB::raw("JSON_ARRAYAGG(JSON_OBJECT('period', period, 'chart_date', DATE(created_at), 'position', position)) as chart_runs"),
                 DB::raw('COUNT(periods_on_chart) as total_periods_on_chart'),
                 DB::raw('CAST(SUM(21 - position) as UNSIGNED) as score')
             )

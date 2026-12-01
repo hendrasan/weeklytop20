@@ -3,7 +3,7 @@
 @section('title', 'Your ' . $year . ' Rewind — Weekly Top 20')
 
 @section('content')
-  <section class="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-12">
+  <section class="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-12">
     <div class="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
       <div>
         <div class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
@@ -57,12 +57,34 @@
         <p class="mt-1 text-sm text-zinc-500">Once you have weekly charts recorded in {{ $year }}, your Rewind will appear here.</p>
       </div>
     @else
+      @php
+        $buildSparkline = function (?array $runsRaw): ?string {
+            if (empty($runsRaw) || count($runsRaw) < 2) {
+                return null;
+            }
+            usort($runsRaw, fn ($a, $b) => ($a['period'] ?? 0) <=> ($b['period'] ?? 0));
+            $count = count($runsRaw);
+            $w = 60;
+            $h = 20;
+            $pts = [];
+            foreach ($runsRaw as $i => $r) {
+                $pos = max(1, min(20, (int) ($r['position'] ?? 20)));
+                $x = round(($i / max(1, $count - 1)) * $w, 1);
+                $y = round(2 + (($pos - 1) / 19) * ($h - 4), 1);
+                $pts[] = "{$x},{$y}";
+            }
+            return implode(' ', $pts);
+        };
+      @endphp
+
       <div class="ui-card overflow-hidden">
-        <div class="hidden sm:grid grid-cols-12 items-center gap-4 border-b border-zinc-100 bg-zinc-50/80 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+        <div class="hidden md:grid grid-cols-12 items-center gap-4 border-b border-zinc-100 bg-zinc-50/80 px-5 py-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
           <div class="col-span-1 text-center">#</div>
-          <div class="col-span-7">Track</div>
-          <div class="col-span-2 text-center">Peak</div>
-          <div class="col-span-2 text-center">Weeks</div>
+          <div class="col-span-5">Track</div>
+          <div class="col-span-2 text-center">Trend</div>
+          <div class="col-span-1 text-center">Peak</div>
+          <div class="col-span-1 text-center">Wks</div>
+          <div class="col-span-2 text-right">History</div>
         </div>
 
         <div class="divide-y divide-zinc-100">
@@ -70,59 +92,125 @@
             @php
               $position = $index + 1;
               $trackData = json_decode($item->track_data);
-              $albumImage = $trackData->album->images[2]->url ?? ($trackData->album->images[0]->url ?? null);
+              $albumImage = $trackData->album->images[2]->url ?? ($trackData->album->images[1]->url ?? ($trackData->album->images[0]->url ?? null));
               $spotifyUrl = $trackData->external_urls->spotify ?? '#';
+              $runsRaw = json_decode($item->chart_runs, true);
+              $sparkPoints = $buildSparkline($runsRaw);
             @endphp
 
-            <div class="ui-row ui-cover-trigger ui-stagger-item grid grid-cols-12 items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5">
-              <div class="col-span-2 sm:col-span-1 text-center">
-                <span class="font-display text-lg font-extrabold tabular-nums {{ $position <= 3 ? 'text-brand-600' : 'text-zinc-900' }}">
-                  {{ $position }}
-                </span>
-              </div>
+            <div class="ui-stagger-item">
+              <div class="ui-row ui-cover-trigger grid grid-cols-12 items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3.5">
+                <div class="col-span-2 md:col-span-1 text-center">
+                  <span class="font-display text-lg font-extrabold tabular-nums {{ $position <= 3 ? 'text-brand-600' : 'text-zinc-900' }}">
+                    {{ $position }}
+                  </span>
+                </div>
 
-              <div class="col-span-10 sm:col-span-7 flex items-center gap-3.5 min-w-0">
-                <div class="ui-cover h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-100 ring-1 ring-black/5">
-                  @if ($albumImage)
-                    <img
-                      src="{{ $albumImage }}"
-                      alt="{{ $item->track_name }}"
-                      loading="lazy"
-                      class="h-full w-full object-cover"
+                <div class="col-span-7 md:col-span-5 flex items-center gap-3.5 min-w-0">
+                  <div class="ui-cover h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-zinc-100 ring-1 ring-black/5">
+                    @if ($albumImage)
+                      <img
+                        src="{{ $albumImage }}"
+                        alt="{{ $item->track_name }}"
+                        loading="lazy"
+                        class="h-full w-full object-cover"
+                      >
+                    @endif
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <a
+                      href="{{ $spotifyUrl }}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="block truncate text-sm sm:text-base font-semibold text-zinc-900 hover:text-brand-600 transition-colors duration-150"
                     >
+                      {{ $item->track_name }}
+                    </a>
+                    <p class="truncate text-xs sm:text-sm text-zinc-500">{{ $item->track_artist }}</p>
+                    <p class="mt-0.5 text-[11px] text-zinc-400 tabular-nums md:hidden">
+                      Peak #{{ $item->peak }}@if ($item->peak == 1) ({{ $item->weeks_on_no_1 }}w at #1)@endif · {{ $item->total_periods_on_chart }}w
+                    </p>
+                  </div>
+                </div>
+
+                {{-- Inline Year Sparkline --}}
+                <div class="hidden md:flex md:col-span-2 items-center justify-center">
+                  @if ($sparkPoints)
+                    <svg viewBox="0 0 60 20" class="h-5 w-16 overflow-visible" aria-hidden="true">
+                      <polyline
+                        points="{{ $sparkPoints }}"
+                        fill="none"
+                        stroke="#a1a1aa"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  @else
+                    <span class="text-xs text-zinc-300">—</span>
                   @endif
                 </div>
-                <div class="min-w-0 flex-1">
+
+                {{-- Peak --}}
+                <div class="hidden md:flex md:col-span-1 flex-col items-center justify-center gap-0.5">
+                  <span class="font-display text-sm font-bold tabular-nums {{ $item->peak == 1 ? 'text-brand-600' : 'text-zinc-800' }}">
+                    #{{ $item->peak }}
+                  </span>
+                  @if ($item->peak == 1)
+                    <span class="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 tabular-nums whitespace-nowrap">
+                      {{ $item->weeks_on_no_1 }}w
+                    </span>
+                  @endif
+                </div>
+
+                {{-- Weeks --}}
+                <div class="hidden md:block md:col-span-1 text-center text-sm font-medium text-zinc-500 tabular-nums">
+                  {{ $item->total_periods_on_chart }}w
+                </div>
+
+                {{-- History Expand + Play Actions --}}
+                <div class="col-span-3 md:col-span-2 flex items-center justify-end gap-1.5 sm:gap-2">
+                  @if (!empty($runsRaw))
+                    <button
+                      type="button"
+                      data-history-toggle
+                      aria-expanded="false"
+                      aria-controls="history-panel-{{ $index }}"
+                      aria-label="Toggle chart history for {{ $item->track_name }}"
+                      class="ui-pressable inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:border-zinc-300 hover:text-zinc-900"
+                    >
+                      <span class="hidden sm:inline">History</span>
+                      <svg class="ui-chevron h-3.5 w-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6"/>
+                      </svg>
+                    </button>
+                  @endif
+
                   <a
                     href="{{ $spotifyUrl }}"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="block truncate text-sm sm:text-base font-semibold text-zinc-900 hover:text-brand-600 transition-colors duration-150"
+                    aria-label="Play {{ $item->track_name }} on Spotify"
+                    class="ui-play-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 hover:border-brand-500 hover:bg-brand-500 hover:text-zinc-950"
                   >
-                    {{ $item->track_name }}
+                    <svg class="h-3 w-3 translate-x-[0.5px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <polygon points="6 4 20 12 6 20 6 4"/>
+                    </svg>
                   </a>
-                  <p class="truncate text-xs sm:text-sm text-zinc-500">{{ $item->track_artist }}</p>
                 </div>
               </div>
 
-              <div class="col-span-6 sm:col-span-2 flex sm:flex-col items-center justify-start sm:justify-center gap-1.5 sm:gap-0.5 pl-2 sm:pl-0">
-                <span class="sm:hidden text-[11px] font-medium uppercase tracking-wider text-zinc-400">Peak</span>
-                <span class="font-display text-sm sm:text-base font-bold tabular-nums {{ $item->peak == 1 ? 'text-brand-600' : 'text-zinc-800' }}">
-                  #{{ $item->peak }}
-                </span>
-                @if ($item->peak == 1)
-                  <span class="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 tabular-nums">
-                    {{ $item->weeks_on_no_1 }}w at #1
-                  </span>
-                @endif
-              </div>
-
-              <div class="col-span-6 sm:col-span-2 flex sm:flex-col items-center justify-end sm:justify-center gap-1.5 sm:gap-0">
-                <span class="sm:hidden text-[11px] font-medium uppercase tracking-wider text-zinc-400">Weeks</span>
-                <span class="font-display text-sm sm:text-base font-semibold text-zinc-700 tabular-nums">
-                  {{ $item->total_periods_on_chart }}
-                </span>
-              </div>
+              @if (!empty($runsRaw))
+                <div id="history-panel-{{ $index }}" class="ui-accordion" data-open="false">
+                  <div class="ui-accordion-inner">
+                    @include('_partials.chart-history', [
+                      'runsRaw' => $runsRaw,
+                      'currentPeriod' => null,
+                      'user' => $user,
+                    ])
+                  </div>
+                </div>
+              @endif
             </div>
           @endforeach
         </div>
