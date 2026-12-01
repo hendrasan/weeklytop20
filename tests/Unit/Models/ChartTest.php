@@ -55,9 +55,13 @@ describe('Chart Model', function () {
 
         expect($chart->chart_runs)->not()->toBeNull();
 
-        // Parse the JSON array and verify positions
+        // Parse the JSON array and verify positions and structure
         $chartRuns = json_decode($chart->chart_runs, true);
-        expect($chartRuns)->toContain(5, 3, 1);
+        expect($chartRuns)->toBeArray();
+        expect($chartRuns)->toHaveCount(3);
+        expect(array_column($chartRuns, 'position'))->toEqual([5, 3, 1]);
+        expect(array_column($chartRuns, 'period'))->toEqual([1, 2, 3]);
+        expect($chartRuns[0])->toHaveKeys(['period', 'chart_date', 'position']);
     });
 
     test('can create chart with all required fields', function () {

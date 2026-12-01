@@ -1,16 +1,19 @@
 <?php
 
-use App\Jobs\GenerateChart;
 use App\Models\User;
+use App\Services\Spotify;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Bus;
 
-it('dispatches a GenerateChart job for each user', function (): void {
-    Bus::fake();
-
+it('generates a chart for each user', function (): void {
     User::factory()->count(4)->create();
 
-    Artisan::call('chart:generate');
+    $spotifyMock = Mockery::mock(Spotify::class);
+    $spotifyMock
+        ->shouldReceive('generateChart')
+        ->times(4)
+        ->with(Mockery::type(User::class));
 
-    Bus::assertDispatchedTimes(GenerateChart::class, 4);
+    $this->app->instance(Spotify::class, $spotifyMock);
+
+    Artisan::call('chart:generate');
 });
