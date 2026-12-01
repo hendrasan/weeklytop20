@@ -1,7 +1,8 @@
 <?php
 
-use App\Models\User;
 use App\Models\Chart;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -14,7 +15,7 @@ describe('User Model', function () {
             'password',
             'spotify_id',
             'spotify_access_token',
-            'spotify_refresh_token'
+            'spotify_refresh_token',
         ];
 
         expect((new User)->getFillable())->toEqual($fillable);
@@ -32,7 +33,7 @@ describe('User Model', function () {
     test('has charts relationship', function () {
         $user = User::factory()->create();
 
-        expect($user->charts())->toBeInstanceOf(\Illuminate\Database\Eloquent\Relations\HasMany::class);
+        expect($user->charts())->toBeInstanceOf(HasMany::class);
     });
 
     test('latest_chart relationship returns correct chart', function () {
@@ -99,14 +100,27 @@ describe('User Model', function () {
     });
 
     test('casts email_verified_at to datetime', function () {
-        $user = new User();
+        $user = new User;
 
         expect($user->getCasts())->toHaveKey('email_verified_at', 'datetime');
     });
 
     test('casts password to hashed', function () {
-        $user = new User();
+        $user = new User;
 
         expect($user->getCasts())->toHaveKey('password', 'hashed');
+    });
+
+    test('deleting a user cascades to their charts', function () {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        Chart::factory()->count(2)->create(['user_id' => $user->id]);
+        Chart::factory()->create(['user_id' => $otherUser->id]);
+
+        $user->delete();
+
+        expect(Chart::where('user_id', $user->id)->count())->toBe(0);
+        expect(Chart::where('user_id', $otherUser->id)->count())->toBe(1);
     });
 });
