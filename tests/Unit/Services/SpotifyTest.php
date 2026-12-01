@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use SpotifyWebAPI\Session;
 use SpotifyWebAPI\SpotifyWebAPI;
+use SpotifyWebAPI\SpotifyWebAPIAuthException;
 use SpotifyWebAPI\SpotifyWebAPIException;
 
 uses(RefreshDatabase::class);
@@ -519,5 +520,110 @@ describe('Spotify Service', function () {
         $result = $this->spotifyService->generateChart($userWithoutRefreshToken);
 
         expect($result)->toBeFalse();
+    });
+
+    test('getChart returns null without calling Spotify API when user has no access token', function () {
+        $disconnectedUser = User::factory()->spotifyDisconnected()->create();
+
+        $this->spotifyApiMock->shouldNotReceive('setAccessToken');
+        $this->spotifyApiMock->shouldNotReceive('getMyTop');
+
+        $result = $this->spotifyService->getChart($disconnectedUser);
+
+        expect($result)->toBeNull();
+    });
+
+    test('generateChart skips without calling Spotify API when user has no access token', function () {
+        $disconnectedUser = User::factory()->spotifyDisconnected()->create();
+
+        $this->spotifyApiMock->shouldNotReceive('setAccessToken');
+        $this->spotifyApiMock->shouldNotReceive('getMyTop');
+
+        $result = $this->spotifyService->generateChart($disconnectedUser);
+
+        expect($result)->toBeNull();
+    });
+
+    test('generateChart clears Spotify tokens when refresh token is revoked or invalid', function (string $errorMessage) {
+        config([
+            'services.spotify.client_id' => 'test_client_id',
+            'services.spotify.client_secret' => 'test_client_secret',
+            'services.spotify.redirect' => 'http://localhost/callback',
+        ]);
+
+        $originalSpotifyId = $this->user->spotify_id;
+
+        $this->spotifyApiMock
+            ->shouldReceive('setAccessToken')
+            ->once()
+            ->with($this->user->spotify_access_token);
+
+        $this->spotifyApiMock
+            ->shouldReceive('getMyTop')
+            ->once()
+            ->andThrow(new SpotifyWebAPIException('The access token expired', 401));
+
+        $sessionMock = Mockery::mock('overload:'.Session::class);
+        $sessionMock
+            ->shouldReceive('__construct')
+            ->once()
+            ->with('test_client_id', 'test_client_secret', 'http://localhost/callback');
+
+        $sessionMock
+            ->shouldReceive('refreshAccessToken')
+            ->once()
+            ->with($this->user->spotify_refresh_token)
+            ->andThrow(new SpotifyWebAPIAuthException($errorMessage, 400));
+
+        $result = $this->spotifyService->generateChart($this->user);
+
+        $this->user->refresh();
+
+        expect($result)->toBeFalse();
+        expect($this->user->spotify_id)->toBe($originalSpotifyId);
+        expect($this->user->spotify_access_token)->toBeNull();
+        expect($this->user->spotify_refresh_token)->toBeNull();
+    })->with([
+        'invalid refresh token' => ['Invalid refresh token'],
+        'revoked refresh token' => ['Refresh token revoked'],
+        'disabled user' => ['User disabled'],
+    ]);
+
+    test('generateChart keeps Spotify tokens when refresh fails due to invalid client credentials', function () {
+        config([
+            'services.spotify.client_id' => 'test_client_id',
+            'services.spotify.client_secret' => 'test_client_secret',
+            'services.spotify.redirect' => 'http://localhost/callback',
+        ]);
+
+        $this->spotifyApiMock
+            ->shouldReceive('setAccessToken')
+            ->once()
+            ->with($this->user->spotify_access_token);
+
+        $this->spotifyApiMock
+            ->shouldReceive('getMyTop')
+            ->once()
+            ->andThrow(new SpotifyWebAPIException('The access token expired', 401));
+
+        $sessionMock = Mockery::mock('overload:'.Session::class);
+        $sessionMock
+            ->shouldReceive('__construct')
+            ->once()
+            ->with('test_client_id', 'test_client_secret', 'http://localhost/callback');
+
+        $sessionMock
+            ->shouldReceive('refreshAccessToken')
+            ->once()
+            ->with($this->user->spotify_refresh_token)
+            ->andThrow(new SpotifyWebAPIAuthException(SpotifyWebAPIAuthException::INVALID_CLIENT, 400));
+
+        $result = $this->spotifyService->generateChart($this->user);
+
+        $this->user->refresh();
+
+        expect($result)->toBeFalse();
+        expect($this->user->spotify_access_token)->toBe('test_access_token');
+        expect($this->user->spotify_refresh_token)->toBe('test_refresh_token');
     });
 });

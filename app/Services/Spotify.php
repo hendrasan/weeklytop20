@@ -8,6 +8,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use SpotifyWebAPI\Session;
 use SpotifyWebAPI\SpotifyWebAPI;
+use SpotifyWebAPI\SpotifyWebAPIAuthException;
 use SpotifyWebAPI\SpotifyWebAPIException;
 use Throwable;
 
@@ -19,6 +20,10 @@ class Spotify
 
     public function getChart(User $user): mixed
     {
+        if (empty($user->spotify_access_token)) {
+            return null;
+        }
+
         try {
             $this->spotify->setAccessToken($user->spotify_access_token);
 
@@ -42,6 +47,16 @@ class Spotify
 
     public function generateChart(User $user, bool $hasRefreshedToken = false): ?bool
     {
+        if (empty($user->spotify_access_token)) {
+            Log::info('[Services\Spotify] Skipping chart generation because user has no Spotify access token.', [
+                'date' => now()->toDateTimeString(),
+                'user_id' => $user->id,
+                'user_name' => $user->name,
+            ]);
+
+            return null;
+        }
+
         try {
             $this->spotify->setAccessToken($user->spotify_access_token);
 
@@ -188,6 +203,28 @@ class Spotify
                     $user->save();
 
                     return $this->generateChart($user, true);
+                } catch (SpotifyWebAPIAuthException $refreshException) {
+                    if ($this->isRevokedRefreshToken($refreshException)) {
+                        $user->disconnectSpotify();
+
+                        Log::warning('[Services\Spotify] Spotify refresh token revoked or invalid. Disconnected user.', [
+                            'date' => now()->toDateTimeString(),
+                            'user_id' => $user->id,
+                            'user_name' => $user->name,
+                            'error' => $refreshException->getMessage(),
+                        ]);
+
+                        return false;
+                    }
+
+                    Log::error('[Services\Spotify] Auth exception while refreshing Spotify access token.', [
+                        'date' => now()->toDateTimeString(),
+                        'user_id' => $user->id,
+                        'user_name' => $user->name,
+                        'exception' => $refreshException,
+                    ]);
+
+                    return false;
                 } catch (Throwable $refreshException) {
                     Log::error('[Services\Spotify] Exception while refreshing Spotify access token.', [
                         'date' => now()->toDateTimeString(),
@@ -227,6 +264,23 @@ class Spotify
         return $e->hasExpiredToken()
             || $e->getCode() === 401
             || str_contains(strtolower($e->getMessage()), 'access token');
+    }
+
+    protected function isRevokedRefreshToken(SpotifyWebAPIAuthException $e): bool
+    {
+        if ($e->hasInvalidCredentials()) {
+            return false;
+        }
+
+        if ($e->hasInvalidRefreshToken()) {
+            return true;
+        }
+
+        $message = strtolower($e->getMessage());
+
+        return str_contains($message, 'refresh token revoked')
+            || str_contains($message, 'invalid refresh token')
+            || str_contains($message, 'user disabled');
     }
 
     public function createPlaylist($user, $payload)

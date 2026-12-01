@@ -38,7 +38,7 @@ class GenerateCharts extends Command
     public function handle(): void
     {
         $startedAt = now()->toDateTimeString();
-        $total = User::count();
+        $total = User::spotifyConnected()->count();
 
         $this->info("[{$startedAt}] Starting chart generation for {$total} users...");
         Log::info('[Commands\GenerateCharts] Starting chart generation.', [
@@ -53,7 +53,7 @@ class GenerateCharts extends Command
         $skipped = 0;
         $failed = 0;
 
-        User::cursor()->each(function (User $user) use ($bar, &$generated, &$skipped, &$failed): void {
+        User::spotifyConnected()->cursor()->each(function (User $user) use ($bar, &$generated, &$skipped, &$failed): void {
             $result = $this->spotify->generateChart($user);
 
             if ($result === true) {

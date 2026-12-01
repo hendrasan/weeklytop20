@@ -86,3 +86,27 @@ it('logs date, user name, and status for each processed user', function (): void
 
     Carbon::setTestNow();
 });
+
+it('skips users who have disconnected their Spotify account', function (): void {
+    $connectedUser = User::factory()->create(['name' => 'Connected User']);
+    User::factory()->spotifyDisconnected()->create(['name' => 'Disconnected User']);
+    User::factory()->create([
+        'name' => 'Empty Token User',
+        'spotify_access_token' => '',
+        'spotify_refresh_token' => '',
+    ]);
+
+    $spotifyMock = Mockery::mock(Spotify::class);
+    $spotifyMock
+        ->shouldReceive('generateChart')
+        ->once()
+        ->with(Mockery::on(fn (User $user): bool => $user->is($connectedUser)))
+        ->andReturn(true);
+
+    $this->app->instance(Spotify::class, $spotifyMock);
+
+    $this->artisan('chart:generate')
+        ->expectsOutputToContain('Starting chart generation for 1 users...')
+        ->expectsOutputToContain('Chart generation finished! Generated: 1, Skipped: 0, Failed: 0.')
+        ->assertSuccessful();
+});

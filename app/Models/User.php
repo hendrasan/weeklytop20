@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -46,6 +47,32 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
+
+    /**
+     * Scope a query to users who have Spotify tokens stored.
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
+    public function scopeSpotifyConnected(Builder $query): Builder
+    {
+        return $query
+            ->whereNotNull('spotify_access_token')
+            ->where('spotify_access_token', '!=', '')
+            ->whereNotNull('spotify_refresh_token')
+            ->where('spotify_refresh_token', '!=', '');
+    }
+
+    /**
+     * Clear the user's Spotify OAuth tokens while preserving their Spotify ID.
+     */
+    public function disconnectSpotify(): void
+    {
+        $this->forceFill([
+            'spotify_access_token' => null,
+            'spotify_refresh_token' => null,
+        ])->save();
+    }
 
     /**
      * Get the charts for the user.
