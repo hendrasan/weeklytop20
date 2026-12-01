@@ -53,7 +53,7 @@ class Spotify {
                 $latest_chart_at = Carbon::createFromFormat('Y-m-d H:i:s', $latest_chart->created_at);
 
                 // don't generate new chart if the latest chart is under 2 days old
-                if ($now->diffInDays($latest_chart_at) < 2) {
+                if (abs($now->diffInDays($latest_chart_at)) < 2) {
                     return;
                 }
 
