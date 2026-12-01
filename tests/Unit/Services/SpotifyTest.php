@@ -5,8 +5,8 @@ use App\Models\User;
 use App\Services\Spotify;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use SpotifyWebAPI\SpotifyWebAPI;
 use SpotifyWebAPI\Session;
+use SpotifyWebAPI\SpotifyWebAPI;
 use SpotifyWebAPI\SpotifyWebAPIException;
 
 uses(RefreshDatabase::class);
@@ -31,14 +31,14 @@ describe('Spotify Service', function () {
                 (object) [
                     'id' => 'track1',
                     'name' => 'Song 1',
-                    'artists' => [(object) ['name' => 'Artist 1']]
+                    'artists' => [(object) ['name' => 'Artist 1']],
                 ],
                 (object) [
                     'id' => 'track2',
                     'name' => 'Song 2',
-                    'artists' => [(object) ['name' => 'Artist 2']]
-                ]
-            ]
+                    'artists' => [(object) ['name' => 'Artist 2']],
+                ],
+            ],
         ];
 
         $this->spotifyApiMock
@@ -51,7 +51,7 @@ describe('Spotify Service', function () {
             ->once()
             ->with('tracks', [
                 'limit' => 20,
-                'time_range' => 'short_term'
+                'time_range' => 'short_term',
             ])
             ->andReturn($mockTracks);
 
@@ -66,14 +66,14 @@ describe('Spotify Service', function () {
                 (object) [
                     'id' => 'track1',
                     'name' => 'Song 1',
-                    'artists' => [(object) ['name' => 'Artist 1']]
+                    'artists' => [(object) ['name' => 'Artist 1']],
                 ],
                 (object) [
                     'id' => 'track2',
                     'name' => 'Song 2',
-                    'artists' => [(object) ['name' => 'Artist 2']]
-                ]
-            ]
+                    'artists' => [(object) ['name' => 'Artist 2']],
+                ],
+            ],
         ];
 
         $this->spotifyApiMock
@@ -148,14 +148,14 @@ describe('Spotify Service', function () {
                 (object) [
                     'id' => 'track1', // Same track from previous period
                     'name' => 'Song 1',
-                    'artists' => [(object) ['name' => 'Artist 1']]
+                    'artists' => [(object) ['name' => 'Artist 1']],
                 ],
                 (object) [
                     'id' => 'track2', // New track
                     'name' => 'Song 2',
-                    'artists' => [(object) ['name' => 'Artist 2']]
-                ]
-            ]
+                    'artists' => [(object) ['name' => 'Artist 2']],
+                ],
+            ],
         ];
 
         $this->spotifyApiMock
@@ -215,9 +215,9 @@ describe('Spotify Service', function () {
                 (object) [
                     'id' => 'track1', // Returning track
                     'name' => 'Song 1',
-                    'artists' => [(object) ['name' => 'Artist 1']]
-                ]
-            ]
+                    'artists' => [(object) ['name' => 'Artist 1']],
+                ],
+            ],
         ];
 
         $this->spotifyApiMock
@@ -247,19 +247,19 @@ describe('Spotify Service', function () {
     test('createPlaylist creates spotify playlist with tracks', function () {
         $mockPlaylist = (object) [
             'id' => 'playlist123',
-            'name' => 'Test Playlist'
+            'name' => 'Test Playlist',
         ];
 
         $payload = [
             'title' => 'My Weekly Top 20',
-            'tracks' => ['track1', 'track2', 'track3']
+            'tracks' => ['track1', 'track2', 'track3'],
         ];
 
         $this->spotifyApiMock
             ->shouldReceive('createPlaylist')
             ->once()
             ->with($this->user->spotify_id, [
-                'name' => 'My Weekly Top 20'
+                'name' => 'My Weekly Top 20',
             ])
             ->andReturn($mockPlaylist);
 
@@ -276,7 +276,7 @@ describe('Spotify Service', function () {
     test('createPlaylist returns false when no tracks provided', function () {
         $payload = [
             'title' => 'Empty Playlist',
-            'tracks' => []
+            'tracks' => [],
         ];
 
         $result = $this->spotifyService->createPlaylist($this->user, $payload);
@@ -287,18 +287,18 @@ describe('Spotify Service', function () {
     test('createPlaylist uses default title when none provided', function () {
         $mockPlaylist = (object) [
             'id' => 'playlist123',
-            'name' => 'Your Weekly Top 20'
+            'name' => 'Your Weekly Top 20',
         ];
 
         $payload = [
-            'tracks' => ['track1', 'track2']
+            'tracks' => ['track1', 'track2'],
         ];
 
         $this->spotifyApiMock
             ->shouldReceive('createPlaylist')
             ->once()
             ->with($this->user->spotify_id, [
-                'name' => 'Your Weekly Top 20'
+                'name' => 'Your Weekly Top 20',
             ])
             ->andReturn($mockPlaylist);
 
@@ -318,16 +318,16 @@ describe('Spotify Service', function () {
                 (object) [
                     'id' => 'track1',
                     'name' => 'Song 1',
-                    'artists' => [(object) ['name' => 'Artist 1']]
-                ]
-            ]
+                    'artists' => [(object) ['name' => 'Artist 1']],
+                ],
+            ],
         ];
 
         // Mock config values
         config([
             'services.spotify.client_id' => 'test_client_id',
             'services.spotify.client_secret' => 'test_client_secret',
-            'services.spotify.redirect' => 'http://localhost/callback'
+            'services.spotify.redirect' => 'http://localhost/callback',
         ]);
 
         $this->spotifyApiMock
@@ -351,7 +351,7 @@ describe('Spotify Service', function () {
             ->andReturn($mockTracks);
 
         // Mock Session for token refresh
-        $sessionMock = Mockery::mock('overload:' . Session::class);
+        $sessionMock = Mockery::mock('overload:'.Session::class);
         $sessionMock
             ->shouldReceive('__construct')
             ->once()
@@ -385,5 +385,139 @@ describe('Spotify Service', function () {
         // Verify that charts were actually created after token refresh
         $charts = Chart::where('user_id', $this->user->id)->get();
         expect($charts)->toHaveCount(1);
+    });
+
+    test('generateChart refreshes token when Spotify returns missing/invalid/expired access token', function () {
+        $mockTracks = (object) [
+            'items' => [
+                (object) [
+                    'id' => 'track1',
+                    'name' => 'Song 1',
+                    'artists' => [(object) ['name' => 'Artist 1']],
+                ],
+            ],
+        ];
+
+        config([
+            'services.spotify.client_id' => 'test_client_id',
+            'services.spotify.client_secret' => 'test_client_secret',
+            'services.spotify.redirect' => 'http://localhost/callback',
+        ]);
+
+        $this->spotifyApiMock
+            ->shouldReceive('setAccessToken')
+            ->once()
+            ->with($this->user->spotify_access_token);
+
+        $this->spotifyApiMock
+            ->shouldReceive('setAccessToken')
+            ->once()
+            ->with('refreshed_access_token');
+
+        $this->spotifyApiMock
+            ->shouldReceive('getMyTop')
+            ->once()
+            ->andThrow(new SpotifyWebAPIException('Missing/invalid/expired access token', 401));
+
+        $this->spotifyApiMock
+            ->shouldReceive('getMyTop')
+            ->once()
+            ->andReturn($mockTracks);
+
+        $sessionMock = Mockery::mock('overload:'.Session::class);
+        $sessionMock
+            ->shouldReceive('__construct')
+            ->once()
+            ->with('test_client_id', 'test_client_secret', 'http://localhost/callback');
+
+        $sessionMock
+            ->shouldReceive('refreshAccessToken')
+            ->once()
+            ->with($this->user->spotify_refresh_token)
+            ->andReturn(true);
+
+        $sessionMock
+            ->shouldReceive('getAccessToken')
+            ->once()
+            ->andReturn('refreshed_access_token');
+
+        $sessionMock
+            ->shouldReceive('getRefreshToken')
+            ->once()
+            ->andReturn('refreshed_refresh_token');
+
+        $result = $this->spotifyService->generateChart($this->user);
+
+        $this->user->refresh();
+
+        expect($result)->toBeTrue();
+        expect($this->user->spotify_access_token)->toBe('refreshed_access_token');
+        expect($this->user->spotify_refresh_token)->toBe('refreshed_refresh_token');
+        expect(Chart::where('user_id', $this->user->id)->count())->toBe(1);
+    });
+
+    test('generateChart does not loop infinitely if token remains invalid after refresh', function () {
+        config([
+            'services.spotify.client_id' => 'test_client_id',
+            'services.spotify.client_secret' => 'test_client_secret',
+            'services.spotify.redirect' => 'http://localhost/callback',
+        ]);
+
+        $this->spotifyApiMock
+            ->shouldReceive('setAccessToken')
+            ->twice();
+
+        $this->spotifyApiMock
+            ->shouldReceive('getMyTop')
+            ->twice()
+            ->andThrow(new SpotifyWebAPIException('Missing/invalid/expired access token', 401));
+
+        $sessionMock = Mockery::mock('overload:'.Session::class);
+        $sessionMock
+            ->shouldReceive('__construct')
+            ->once()
+            ->with('test_client_id', 'test_client_secret', 'http://localhost/callback');
+
+        $sessionMock
+            ->shouldReceive('refreshAccessToken')
+            ->once()
+            ->with($this->user->spotify_refresh_token)
+            ->andReturn(true);
+
+        $sessionMock
+            ->shouldReceive('getAccessToken')
+            ->once()
+            ->andReturn('still_invalid_token');
+
+        $sessionMock
+            ->shouldReceive('getRefreshToken')
+            ->once()
+            ->andReturn('test_refresh_token');
+
+        $result = $this->spotifyService->generateChart($this->user);
+
+        expect($result)->toBeFalse();
+        expect(Chart::where('user_id', $this->user->id)->count())->toBe(0);
+    });
+
+    test('generateChart returns false when token is invalid and user has no refresh token', function () {
+        $userWithoutRefreshToken = User::factory()->create([
+            'spotify_access_token' => 'expired_token',
+            'spotify_refresh_token' => '',
+        ]);
+
+        $this->spotifyApiMock
+            ->shouldReceive('setAccessToken')
+            ->once()
+            ->with('expired_token');
+
+        $this->spotifyApiMock
+            ->shouldReceive('getMyTop')
+            ->once()
+            ->andThrow(new SpotifyWebAPIException('Missing/invalid/expired access token', 401));
+
+        $result = $this->spotifyService->generateChart($userWithoutRefreshToken);
+
+        expect($result)->toBeFalse();
     });
 });
