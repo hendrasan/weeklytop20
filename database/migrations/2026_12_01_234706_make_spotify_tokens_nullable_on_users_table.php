@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('spotify_access_token', 255)->nullable()->change();
-            $table->string('spotify_refresh_token', 255)->nullable()->change();
+            $table->text('spotify_access_token')->nullable()->change();
+            $table->text('spotify_refresh_token')->nullable()->change();
         });
     }
 
@@ -23,8 +23,8 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('spotify_access_token', 255)->nullable(false)->change();
-            $table->string('spotify_refresh_token', 255)->nullable(false)->change();
+            $table->text('spotify_access_token')->nullable(false)->change();
+            $table->text('spotify_refresh_token')->nullable(false)->change();
         });
     }
 };
