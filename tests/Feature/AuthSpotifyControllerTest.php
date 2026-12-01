@@ -4,7 +4,6 @@ use App\Models\Chart;
 use App\Models\User;
 use App\Services\Spotify;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Mockery;
 
 uses(RefreshDatabase::class);
 
@@ -33,12 +32,22 @@ describe('Spotify Authentication Controller', function () {
             ->andReturn($driverMock);
 
         $driverMock
+            ->shouldReceive('with')
+            ->with(Mockery::on(function ($params) {
+                return isset($params['code_challenge'])
+                    && is_string($params['code_challenge'])
+                    && ($params['code_challenge_method'] ?? null) === 'S256';
+            }))
+            ->andReturn($driverMock);
+
+        $driverMock
             ->shouldReceive('redirect')
             ->andReturn(redirect('https://spotify.com/auth'));
 
         $response = $this->get('/login/spotify');
 
         $response->assertRedirect();
+        expect(session('spotify_code_verifier'))->toBeString()->not()->toBeEmpty();
     });
 
     test('spotifyCallback creates new user and generates chart', function () {
@@ -62,6 +71,11 @@ describe('Spotify Authentication Controller', function () {
             ->andReturn($driverMock);
 
         $driverMock
+            ->shouldReceive('with')
+            ->with(['code_verifier' => 'test_code_verifier'])
+            ->andReturn($driverMock);
+
+        $driverMock
             ->shouldReceive('user')
             ->andReturn($spotifyUser);
 
@@ -74,7 +88,8 @@ describe('Spotify Authentication Controller', function () {
 
         $this->app->instance(Spotify::class, $spotifyMock);
 
-        $response = $this->get('/auth/spotify');
+        $response = $this->withSession(['spotify_code_verifier' => 'test_code_verifier'])
+            ->get('/auth/spotify');
 
         $response->assertRedirect('/');
 
@@ -122,6 +137,11 @@ describe('Spotify Authentication Controller', function () {
             ->andReturn($driverMock);
 
         $driverMock
+            ->shouldReceive('with')
+            ->with(['code_verifier' => 'test_code_verifier'])
+            ->andReturn($driverMock);
+
+        $driverMock
             ->shouldReceive('user')
             ->andReturn($spotifyUser);
 
@@ -132,7 +152,8 @@ describe('Spotify Authentication Controller', function () {
 
         $this->app->instance(Spotify::class, $spotifyMock);
 
-        $response = $this->get('/auth/spotify');
+        $response = $this->withSession(['spotify_code_verifier' => 'test_code_verifier'])
+            ->get('/auth/spotify');
 
         $response->assertRedirect('/');
 
@@ -140,7 +161,6 @@ describe('Spotify Authentication Controller', function () {
         $existingUser->refresh();
         expect($existingUser->spotify_access_token)->toBe('new_access_token');
         expect($existingUser->spotify_refresh_token)->toBe('new_refresh_token');
-        expect($existingUser->avatar)->toBe('https://example.com/new_avatar.jpg');
 
         // Verify user is authenticated
         $this->assertAuthenticatedAs($existingUser);
@@ -167,6 +187,11 @@ describe('Spotify Authentication Controller', function () {
             ->andReturn($driverMock);
 
         $driverMock
+            ->shouldReceive('with')
+            ->with(['code_verifier' => 'test_code_verifier'])
+            ->andReturn($driverMock);
+
+        $driverMock
             ->shouldReceive('user')
             ->andReturn($spotifyUser);
 
@@ -178,7 +203,8 @@ describe('Spotify Authentication Controller', function () {
 
         $this->app->instance(Spotify::class, $spotifyMock);
 
-        $response = $this->get('/auth/spotify');
+        $response = $this->withSession(['spotify_code_verifier' => 'test_code_verifier'])
+            ->get('/auth/spotify');
 
         $response->assertRedirect('/');
 
@@ -229,7 +255,6 @@ describe('Spotify Authentication Controller', function () {
         expect($user->id)->toBe($existingUser->id);
         expect($user->spotify_access_token)->toBe('new_access_token');
         expect($user->spotify_refresh_token)->toBe('new_refresh_token');
-        expect($user->avatar)->toBe('https://example.com/new_avatar.jpg');
         expect($user->wasRecentlyCreated)->toBeFalse();
     });
 

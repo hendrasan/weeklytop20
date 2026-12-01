@@ -5,7 +5,6 @@ use App\Models\User;
 use App\Services\Spotify;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Mockery;
 use SpotifyWebAPI\SpotifyWebAPI;
 use SpotifyWebAPI\Session;
 use SpotifyWebAPI\SpotifyWebAPIException;

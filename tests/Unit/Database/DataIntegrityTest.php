@@ -237,6 +237,9 @@ describe('Database and Data Integrity', function () {
         $chartRuns = json_decode($chartWithRuns->chart_runs, true);
         expect(json_last_error())->toBe(JSON_ERROR_NONE);
         expect($chartRuns)->toBeArray();
-        expect($chartRuns)->toContain(10, 5, 1);
+        expect($chartRuns)->toHaveCount(3);
+        expect(array_column($chartRuns, 'position'))->toEqual([10, 5, 1]);
+        expect(array_column($chartRuns, 'period'))->toEqual([1, 2, 3]);
+        expect($chartRuns[0])->toHaveKeys(['period', 'chart_date', 'position']);
     });
 });
