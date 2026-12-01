@@ -1,3 +1,387 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  html {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    background-color: #fafafa;
+    color: #111113;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: #fafafa;
+    color: #111113;
+  }
+}
+
+@layer components {
+  /* Tactile pressable button & interactive controls */
+  .ui-pressable {
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease;
+    will-change: transform;
+  }
+
+  .ui-pressable:active {
+    transform: scale(0.97);
+  }
+
+  /* Card hover elevation gated to fine pointer hover devices */
+  .ui-card {
+    background-color: #ffffff;
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 1px rgba(0, 0, 0, 0.06);
+    transition:
+      transform 220ms var(--ease-out),
+      box-shadow 220ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ui-card-interactive:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.09), 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+
+    .ui-card-interactive:hover .ui-card-arrow {
+      transform: translateX(3px);
+    }
+  }
+
+  .ui-card-arrow {
+    transition: transform 180ms var(--ease-out);
+  }
+
+  /* Row hover highlight */
+  .ui-row {
+    transition: background-color 150ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ui-row:hover {
+      background-color: rgba(0, 0, 0, 0.025);
+    }
+  }
+
+  /* Play button with tactile press and hover */
+  .ui-play-btn {
+    transition:
+      transform 160ms var(--ease-out),
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .ui-play-btn:active {
+    transform: scale(0.94);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ui-play-btn:hover {
+      transform: scale(1.04);
+    }
+
+    .ui-play-btn:active {
+      transform: scale(0.94);
+    }
+  }
+
+  /* Album art subtle hover zoom (pointer devices only) */
+  .ui-cover img {
+    transition: transform 240ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ui-cover-trigger:hover .ui-cover img {
+      transform: scale(1.04);
+    }
+  }
+
+  /* Staggered list entrance (non-uniform delays, capped so list never feels slow) */
+  .ui-stagger-item {
+    opacity: 0;
+    transform: translateY(8px);
+    animation: uiFadeSlideUp 280ms var(--ease-out) forwards;
+  }
+
+  .ui-stagger-item:nth-child(1) { animation-delay: 0ms; }
+  .ui-stagger-item:nth-child(2) { animation-delay: 35ms; }
+  .ui-stagger-item:nth-child(3) { animation-delay: 65ms; }
+  .ui-stagger-item:nth-child(4) { animation-delay: 90ms; }
+  .ui-stagger-item:nth-child(5) { animation-delay: 115ms; }
+  .ui-stagger-item:nth-child(6) { animation-delay: 135ms; }
+  .ui-stagger-item:nth-child(7) { animation-delay: 155ms; }
+  .ui-stagger-item:nth-child(8) { animation-delay: 170ms; }
+  .ui-stagger-item:nth-child(n+9) { animation-delay: 185ms; }
+
+  /* GPU-accelerated toggle switch (uses transform, never left/right) */
+  .ui-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: #d4d4d8;
+    cursor: pointer;
+    transition: background-color 180ms var(--ease-out);
+  }
+
+  .ui-switch-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background-color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    transform: translateX(2px);
+    transition: transform 180ms var(--ease-out);
+  }
+
+  .ui-switch-input:checked + .ui-switch {
+    background-color: #1db954;
+  }
+
+  .ui-switch-input:checked + .ui-switch .ui-switch-thumb {
+    transform: translateX(22px);
+  }
+
+  .ui-switch-input:focus-visible + .ui-switch {
+    outline: 2px solid #1db954;
+    outline-offset: 2px;
+  }
+
+  .ui-switch:active .ui-switch-thumb {
+    transform: translateX(2px) scale(0.94);
+  }
+
+  .ui-switch-input:checked + .ui-switch:active .ui-switch-thumb {
+    transform: translateX(22px) scale(0.94);
+  }
+
+  /* Centered modal with asymmetric enter (220ms) / exit (160ms) and scale(0.96) */
+  .ui-modal-backdrop {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .ui-modal-backdrop[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity 220ms var(--ease-out);
+  }
+
+  .ui-modal-panel {
+    transform-origin: center;
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out);
+  }
+
+  .ui-modal-backdrop[data-open="true"] .ui-modal-panel {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    transition:
+      opacity 220ms var(--ease-out),
+      transform 220ms var(--ease-out);
+  }
+
+  /* Blur crossfade for button loading states */
+  .ui-btn-label {
+    transition: filter 180ms ease, opacity 180ms ease;
+  }
+
+  .ui-btn-label[data-loading="true"] {
+    filter: blur(2px);
+    opacity: 0.65;
+  }
+
+  /* Sonner-inspired toast */
+  .ui-toast {
+    opacity: 0;
+    transform: translateY(100%) scale(0.97);
+    transition:
+      opacity 400ms ease,
+      transform 400ms ease;
+    pointer-events: auto;
+  }
+
+  .ui-toast[data-mounted="true"] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  .ui-toast[data-exiting="true"] {
+    opacity: 0;
+    transform: translateY(100%) scale(0.97);
+    transition:
+      opacity 220ms var(--ease-out),
+      transform 220ms var(--ease-out);
+  }
+
+  /* Fast-spinning loader for higher perceived speed */
+  .ui-spinner {
+    animation: uiSpin 550ms linear infinite;
+  }
+
+  /* Smooth, interruptible CSS grid-rows accordion for chart history */
+  .ui-accordion {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 240ms var(--ease-out),
+      opacity 180ms var(--ease-out);
+  }
+
+  .ui-accordion[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .ui-accordion > .ui-accordion-inner {
+    overflow: hidden;
+  }
+
+  /* Chevron rotation on expand button */
+  .ui-chevron {
+    transition: transform 200ms var(--ease-out);
+  }
+
+  [aria-expanded="true"] .ui-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* Origin-aware SVG chart point tooltip */
+  .ui-chart-tooltip {
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 6px)) scale(0.96);
+    transform-origin: bottom center;
+    transition:
+      opacity 125ms var(--ease-out),
+      transform 125ms var(--ease-out);
+  }
+
+  .ui-chart-tooltip[data-visible="true"] {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 10px)) scale(1);
+  }
+
+  .ui-chart-tooltip[data-instant="true"] {
+    transition-duration: 0ms;
+  }
+
+  /* Chart history SVG point hover */
+  .ui-chart-point {
+    transition: r 140ms var(--ease-out), opacity 140ms ease;
+    cursor: pointer;
+  }
+
+  /* Origin-aware week picker popover (scales from trigger, asymmetric enter/exit) */
+  .ui-popover {
+    opacity: 0;
+    pointer-events: none;
+    transform-origin: top left;
+    transform: scale(0.96) translateY(-4px);
+    transition:
+      opacity 120ms var(--ease-out),
+      transform 120ms var(--ease-out);
+  }
+
+  @media (min-width: 640px) {
+    .ui-popover {
+      transform-origin: top right;
+    }
+  }
+
+  .ui-popover[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1) translateY(0);
+    transition:
+      opacity 160ms var(--ease-out),
+      transform 160ms var(--ease-out);
+  }
+}
+
+@keyframes uiFadeSlideUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes uiSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced motion: keep gentle opacity/color transitions, remove positional motion */
+@media (prefers-reduced-motion: reduce) {
+  .ui-stagger-item {
+    opacity: 0;
+    transform: none;
+    animation: uiFadeOnly 180ms ease forwards;
+  }
+
+  .ui-stagger-item:nth-child(n) {
+    animation-delay: 0ms;
+  }
+
+  .ui-card,
+  .ui-card-interactive:hover,
+  .ui-pressable:active,
+  .ui-play-btn:hover,
+  .ui-play-btn:active,
+  .ui-cover-trigger:hover .ui-cover img {
+    transform: none !important;
+  }
+
+  .ui-modal-panel,
+  .ui-modal-backdrop[data-open="true"] .ui-modal-panel {
+    transform: none;
+  }
+
+  .ui-toast,
+  .ui-toast[data-mounted="true"],
+  .ui-toast[data-exiting="true"] {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
+
+  .ui-accordion,
+  .ui-chevron,
+  .ui-chart-tooltip,
+  .ui-popover {
+    transition-duration: 0ms;
+  }
+}
+
+@keyframes uiFadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

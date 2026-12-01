@@ -1,9 +1,9 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Models\Chart;
-use Illuminate\Http\Request;
+use App\Models\User;
 
 class ChartController extends Controller
 {
@@ -27,6 +27,13 @@ class ChartController extends Controller
             ->where('period', $current_period)
             ->get();
 
-        return view('chart', compact('user', 'chart', 'latest_period', 'current_period'));
+        $available_periods = Chart::query()
+            ->where('user_id', $user->id)
+            ->selectRaw('period, MIN(created_at) as chart_date')
+            ->groupBy('period')
+            ->orderByDesc('period')
+            ->get();
+
+        return view('chart', compact('user', 'chart', 'latest_period', 'current_period', 'available_periods'));
     }
 }
